@@ -1,0 +1,20 @@
+{
+  "source": "loop_shapes.cu",
+  "artifact": "loop_shapes.ptx",
+  "entry_point": "loop_shapes",
+  "launch_contract": "One-dimensional grid and blocks covering at least n elements; n may be zero. Inputs a and b and non-overlapping output out each hold at least n uint32_t elements. Only threads with i < n write out[i], using a[i], b[i] and i.",
+  "cuda_toolkit_version": "13.5.1",
+  "nvcc_version": "13.5.79",
+  "host_toolset": "MSVC 14.43.34808, Windows x64",
+  "working_directory": "repository root",
+  "compiler": "nvcc",
+  "arguments": [
+    "--ptx",
+    "--std=c++17",
+    "--gpu-architecture=compute_80",
+    "-Xcompiler=/Zc:preprocessor",
+    "tests/fixtures/loop_shapes.cu",
+    "-o",
+    "tests/fixtures/loop_shapes.ptx"
+  ]
+}

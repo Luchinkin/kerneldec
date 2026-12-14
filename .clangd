@@ -1,0 +1,7 @@
+CompileFlags:
+  CompilationDatabase: build/debug
+---
+If:
+  PathMatch: tests/integration/.*\.cc
+CompileFlags:
+  CompilationDatabase: build/cuda

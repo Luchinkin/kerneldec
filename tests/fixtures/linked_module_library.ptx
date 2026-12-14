@@ -1,0 +1,72 @@
+//
+// The definitions linked_module.ptx declares .extern; linked with the original and the
+// recompiled module by the GPU differential, before and after recompilation.
+//
+
+.version 9.5
+.target sm_80
+.address_size 64
+
+.visible .global .align 4 .u32 linked_table[8] = { 0x11, 0x2222, 0x333333, 0x44444444, 0x55, 0x66, 0x77, 0x88 };
+.visible .const .align 4 .u32 linked_scale = 0x5ca1e;
+.visible .global .attribute(.managed) .align 4 .u32 linked_managed[2] = { 10, 19 };
+.visible .global .align 8 .b8 linked_tail[64] = { 3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9, 7, 9, 3,
+	2, 3, 8, 4, 6, 2, 6, 4, 3, 3, 8, 3, 2, 7, 9, 5, 0, 2, 8, 8, 4, 1, 9, 7, 1, 6, 9, 3, 9, 9, 3, 7,
+	5, 1, 0, 5, 8, 2, 0, 9, 7, 4, 9, 4, 4, 5, 9, 2 };
+
+// (value * 3) ^ high(salt) + low(salt)
+.visible .func (.param .b32 result) linked_mix(
+	.param .b32 value,
+	.param .b64 salt
+)
+{
+	.reg .b32 	%r<6>;
+	.reg .b64 	%rd<3>;
+
+	ld.param.b32 	%r1, [value];
+	ld.param.b64 	%rd1, [salt];
+	mul.lo.s32 	%r2, %r1, 3;
+	shr.u64 	%rd2, %rd1, 32;
+	cvt.u32.u64 	%r3, %rd2;
+	xor.b32 	%r4, %r2, %r3;
+	cvt.u32.u64 	%r5, %rd1;
+	add.s32 	%r4, %r4, %r5;
+	st.param.b32 	[result], %r4;
+	ret;
+}
+
+.visible .func (.param .align 4 .b8 result[12]) linked_triplet(
+	.param .align 4 .b8 values[12],
+	.param .b32 key
+)
+{
+	.reg .b32 	%r<5>;
+
+	ld.param.b32 	%r1, [values];
+	ld.param.b32 	%r2, [values+4];
+	ld.param.b32 	%r3, [values+8];
+	ld.param.b32 	%r4, [key];
+	add.u32 	%r3, %r3, %r4;
+	xor.b32 	%r1, %r1, %r4;
+	sub.u32 	%r2, %r2, %r4;
+	st.param.b32 	[result], %r3;
+	st.param.b32 	[result+4], %r1;
+	st.param.b32 	[result+8], %r2;
+	ret;
+}
+
+.visible .func (.param .align 4 .b8 result[4]) linked_single(
+	.param .align 4 .b8 value[4],
+	.param .b32 key
+)
+{
+	.reg .b32 	%r<3>;
+
+	ld.param.b32 	%r1, [value];
+	ld.param.b32 	%r2, [key];
+	sub.u32 	%r1, %r2, %r1;
+	st.param.b32 	[result], %r1;
+	ret;
+}
+
+.visible .global .align 8 .u64 linked_addresses[2] = { linked_triplet, linked_single };

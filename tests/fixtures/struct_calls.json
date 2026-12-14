@@ -1,0 +1,20 @@
+{
+  "source": "struct_calls.cu",
+  "artifact": "struct_calls.ptx",
+  "entry_point": "_Z12struct_callsPKjPjj",
+  "launch_contract": "One-dimensional grid and blocks. output holds at least 10 * count uint32_t elements and does not overlap input; input holds at least count elements.",
+  "cuda_toolkit_version": "13.5.1",
+  "nvcc_version": "13.5.79",
+  "host_toolset": "MSVC 14.43.34808, Windows x64",
+  "working_directory": "repository root",
+  "compiler": "nvcc",
+  "arguments": [
+    "--ptx",
+    "--std=c++17",
+    "--gpu-architecture=compute_80",
+    "-Xcompiler=/Zc:preprocessor",
+    "tests/fixtures/struct_calls.cu",
+    "-o",
+    "tests/fixtures/struct_calls.ptx"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "source": "vector_add_u32.cu",
+  "artifact": "vector_add_u32.ptx",
+  "entry_point": "vector_add_u32",
+  "launch_contract": "One-dimensional grid and blocks; each buffer contains at least count uint32_t elements; output does not overlap either input.",
+  "cuda_toolkit_version": "13.5.1",
+  "nvcc_version": "13.5.79",
+  "host_toolset": "MSVC 14.43.34808, Windows x64",
+  "working_directory": "repository root",
+  "compiler": "nvcc",
+  "arguments": [
+    "--ptx",
+    "--std=c++17",
+    "--gpu-architecture=compute_80",
+    "-Xcompiler=/Zc:preprocessor",
+    "tests/fixtures/vector_add_u32.cu",
+    "-o",
+    "tests/fixtures/vector_add_u32.ptx"
+  ]
+}

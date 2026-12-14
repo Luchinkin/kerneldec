@@ -1,0 +1,20 @@
+{
+  "source": "block_reduce_mix.cu",
+  "artifact": "block_reduce_mix.ptx",
+  "entry_point": "block_reduce_mix",
+  "launch_contract": "One-dimensional grid; one-dimensional blocks of a power-of-two size of at most 256 threads; input holds gridDim.x * blockDim.x uint32_t elements; output holds gridDim.x elements and does not overlap input.",
+  "cuda_toolkit_version": "13.5.1",
+  "nvcc_version": "13.5.79",
+  "host_toolset": "MSVC 14.43.34808, Windows x64",
+  "working_directory": "repository root",
+  "compiler": "nvcc",
+  "arguments": [
+    "--ptx",
+    "--std=c++17",
+    "--gpu-architecture=compute_80",
+    "-Xcompiler=/Zc:preprocessor",
+    "tests/fixtures/block_reduce_mix.cu",
+    "-o",
+    "tests/fixtures/block_reduce_mix.ptx"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "source": "cub_block_scan.cu",
+  "artifact": "cub_block_scan.ptx",
+  "entry_point": "cub_block_scan",
+  "launch_contract": "One-dimensional grid of 64-thread one-dimensional blocks covering at least n elements; n may be zero. Inputs a and b and non-overlapping output out each hold n uint32_t elements. Each block computes the inclusive sum of a[i] ^ b[i] modulo 2^32, with zero for out-of-range lanes. Only i < n are written.",
+  "cuda_toolkit_version": "13.5.1",
+  "nvcc_version": "13.5.79",
+  "host_toolset": "MSVC 14.43.34808, Windows x64",
+  "working_directory": "repository root",
+  "compiler": "nvcc",
+  "arguments": [
+    "--ptx",
+    "--std=c++17",
+    "--gpu-architecture=compute_80",
+    "-Xcompiler=/Zc:preprocessor",
+    "tests/fixtures/cub_block_scan.cu",
+    "-o",
+    "tests/fixtures/cub_block_scan.ptx"
+  ]
+}

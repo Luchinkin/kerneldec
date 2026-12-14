@@ -1,0 +1,10 @@
+* text=auto eol=lf
+
+*.cc text eol=lf
+*.hh text eol=lf
+*.cmake text eol=lf
+CMakeLists.txt text eol=lf
+*.cu text eol=lf
+
+tests/fixtures/*.ptx -text
+tests/fixtures/**/*.ptx -text

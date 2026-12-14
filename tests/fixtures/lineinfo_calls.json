@@ -1,0 +1,22 @@
+{
+  "source": "lineinfo_calls.cu",
+  "artifact": "lineinfo_calls.ptx",
+  "entry_point": "_Z14lineinfo_callsPKjPjjj",
+  "launch_contract": "One-dimensional grid; one-dimensional blocks of at most 128 threads (launch bounds); input holds at least count uint32_t elements; output holds at least count elements and does not overlap input.",
+  "cuda_toolkit_version": "13.5.1",
+  "nvcc_version": "13.5.79",
+  "host_toolset": "MSVC 14.43.34808, Windows x64",
+  "working_directory": "repository root",
+  "postprocess": "Replace the absolute source path in .file 1 with tests/fixtures/lineinfo_calls.cu before committing regenerated PTX.",
+  "compiler": "nvcc",
+  "arguments": [
+    "--ptx",
+    "--std=c++17",
+    "--gpu-architecture=compute_80",
+    "-lineinfo",
+    "-Xcompiler=/Zc:preprocessor",
+    "tests/fixtures/lineinfo_calls.cu",
+    "-o",
+    "tests/fixtures/lineinfo_calls.ptx"
+  ]
+}

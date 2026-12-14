@@ -1,0 +1,23 @@
+{
+  "source": "struct_params.cu",
+  "artifact": "struct_params.ptx",
+  "entry_points": [
+    "struct_params",
+    "_Z13scaled_valuesPKffdPjj"
+  ],
+  "launch_contract": "One-dimensional grid and blocks. struct_params: output holds at least 4 * count uint32_t elements. scaled_values: input holds at least count floats; output holds at least count elements and does not overlap input.",
+  "cuda_toolkit_version": "13.5.1",
+  "nvcc_version": "13.5.79",
+  "host_toolset": "MSVC 14.43.34808, Windows x64",
+  "working_directory": "repository root",
+  "compiler": "nvcc",
+  "arguments": [
+    "--ptx",
+    "--std=c++17",
+    "--gpu-architecture=compute_80",
+    "-Xcompiler=/Zc:preprocessor",
+    "tests/fixtures/struct_params.cu",
+    "-o",
+    "tests/fixtures/struct_params.ptx"
+  ]
+}

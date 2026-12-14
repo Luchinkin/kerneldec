@@ -1,0 +1,16 @@
+---
+BasedOnStyle: WebKit
+BreakBeforeBraces: Allman
+ColumnLimit: 100
+IndentWidth: 8
+SpaceBeforeCpp11BracedList: false
+SpacesInConditionalStatement: true
+SpacesInParentheses: true
+SpacesInSquareBrackets: true
+UseTab: ForIndentation
+NamespaceIndentation: All
+AccessModifierOffset: -8
+AllowShortFunctionsOnASingleLine: None
+ReflowComments: false
+Cpp11BracedListStyle: true
+...

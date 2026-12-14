@@ -1,0 +1,20 @@
+{
+  "source": "thrust_transform.cu",
+  "artifact": "thrust_transform.ptx",
+  "entry_point": "thrust_transform",
+  "launch_contract": "One-dimensional grid of 64-thread one-dimensional blocks covering at least n elements; n may be zero. Inputs a and b and non-overlapping output out each hold n uint32_t elements. Thread zero transforms its block's contiguous chunk of up to 64 elements, writing out[i] = (a[i] ^ (b[i] >> 7)) * 2654435761u + (b[i] ^ (a[i] << 5)) modulo 2^32 only for i < n.",
+  "cuda_toolkit_version": "13.5.1",
+  "nvcc_version": "13.5.79",
+  "host_toolset": "MSVC 14.43.34808, Windows x64",
+  "working_directory": "repository root",
+  "compiler": "nvcc",
+  "arguments": [
+    "--ptx",
+    "--std=c++17",
+    "--gpu-architecture=compute_80",
+    "-Xcompiler=/Zc:preprocessor",
+    "tests/fixtures/thrust_transform.cu",
+    "-o",
+    "tests/fixtures/thrust_transform.ptx"
+  ]
+}

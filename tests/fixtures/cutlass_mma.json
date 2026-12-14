@@ -1,0 +1,33 @@
+{
+  "source": "cutlass_mma.cu",
+  "artifact": "cutlass_mma.ptx",
+  "entry_point": "cutlass_mma",
+  "launch_contract": "One-dimensional grid of 64-thread one-dimensional blocks covering n elements, with at most 2^32 threads. Each of a, b and out holds at least n uint32_t elements; out does not overlap either input. Threads with i >= n access no array elements.",
+  "reference": "For each i < n, unpack a[i] and b[i] into row-major 2x2 matrices A and B of unsigned bytes, least significant byte first. Compute D = A * B + A. Fold the four row-major entries of D into out[i], starting at zero and updating checksum = checksum * 257 + entry modulo 2^32.",
+  "cuda_toolkit_version": "13.5.1",
+  "nvcc_version": "13.5.79",
+  "host_toolset": "MSVC 14.43.34808, Windows x64",
+  "headers": "NVIDIA CUTLASS 4.2.0, nvidia-cutlass==4.2.0.0 wheel extracted to build/cutlass",
+  "working_directory": "repository root",
+  "compiler": "nvcc",
+  "arguments": [
+    "--ptx",
+    "--std=c++17",
+    "--gpu-architecture=compute_80",
+    "-Xcompiler=/Zc:preprocessor",
+    "--expt-relaxed-constexpr",
+    "-Ibuild/cutlass/cutlass_library/source/include",
+    "tests/fixtures/cutlass_mma.cu",
+    "-o",
+    "tests/fixtures/cutlass_mma.ptx"
+  ],
+  "cutlass_license": [
+    "Copyright (c) 2017 - 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.",
+    "SPDX-License-Identifier: BSD-3-Clause",
+    "Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:",
+    "1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.",
+    "2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.",
+    "3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.",
+    "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."
+  ]
+}

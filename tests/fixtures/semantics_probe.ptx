@@ -1,0 +1,456 @@
+.version 9.5
+.target sm_80
+.address_size 64
+
+// Each lane selects one arithmetic result, then writes its low word and all 64 bits.
+.visible .entry arithmetic_probe(
+	.param .u64 output,
+	.param .u64 input,
+	.param .u32 word32,
+	.param .u64 word64
+)
+{
+	.reg .pred %p;
+	.reg .b32 %r<6>;
+	.reg .b64 %rd<8>;
+	mov.u32 %r0, %tid.x;
+	ld.param.u64 %rd0, [output];
+	cvta.to.global.u64 %rd0, %rd0;
+	mul.wide.u32 %rd1, %r0, 264;
+	add.u64 %rd0, %rd0, %rd1;
+	ld.param.u64 %rd2, [input];
+	cvta.to.global.u64 %rd2, %rd2;
+	ld.global.u32 %r1, [%rd2];
+	ld.global.u32 %rd6, [%rd2];
+	ld.param.u32 %r2, [word32];
+	ld.param.u32 %rd3, [word32];
+	ld.param.u64 %rd4, [word64];
+	ld.param.u32 %rd5, [word64];
+	ld.param.u32 %r3, [word64];
+	setp.eq.u32 %p, %r0, 0;
+	@%p bra param_extend;
+	setp.eq.u32 %p, %r0, 1;
+	@%p bra param_low_extend;
+	setp.eq.u32 %p, %r0, 2;
+	@%p bra global_extend;
+	setp.eq.u32 %p, %r0, 3;
+	@%p bra convert_narrow;
+	setp.eq.u32 %p, %r0, 4;
+	@%p bra convert_wide;
+	setp.eq.u32 %p, %r0, 5;
+	@%p bra convert_immediate;
+	setp.eq.u32 %p, %r0, 6;
+	@%p bra multiply_registers;
+	setp.eq.u32 %p, %r0, 7;
+	@%p bra multiply_right_immediate;
+	setp.eq.u32 %p, %r0, 8;
+	@%p bra multiply_left_immediate;
+	setp.eq.u32 %p, %r0, 9;
+	@%p bra add_unsigned32;
+	setp.eq.u32 %p, %r0, 10;
+	@%p bra add_signed32;
+	setp.eq.u32 %p, %r0, 11;
+	@%p bra add_unsigned64;
+	setp.eq.u32 %p, %r0, 12;
+	@%p bra add_signed64;
+	setp.eq.u32 %p, %r0, 13;
+	@%p bra add_left32;
+	setp.eq.u32 %p, %r0, 14;
+	@%p bra add_left64;
+	setp.eq.u32 %p, %r0, 15;
+	@%p bra subtract_signed32;
+	setp.eq.u32 %p, %r0, 16;
+	@%p bra subtract_signed64;
+	setp.eq.u32 %p, %r0, 17;
+	@%p bra shift0;
+	setp.eq.u32 %p, %r0, 18;
+	@%p bra shift1;
+	setp.eq.u32 %p, %r0, 19;
+	@%p bra shift31;
+	setp.eq.u32 %p, %r0, 20;
+	@%p bra shift32;
+	setp.eq.u32 %p, %r0, 21;
+	@%p bra shift63;
+	setp.eq.u32 %p, %r0, 22;
+	@%p bra shift_immediate;
+	setp.eq.u32 %p, %r0, 23;
+	@%p bra param_low_narrow;
+	setp.eq.u32 %p, %r0, 24;
+	@%p bra subtract_unsigned32;
+	setp.eq.u32 %p, %r0, 25;
+	@%p bra signed_boundary64;
+	setp.eq.u32 %p, %r0, 26;
+	@%p bra signed_boundary32;
+	setp.eq.u32 %p, %r0, 27;
+	@%p bra signed_registers32;
+	add.s64 %rd7, %rd4, %rd6;
+	bra serialize;
+param_extend:
+	add.u64 %rd7, %rd3, 0;
+	bra serialize;
+param_low_extend:
+	add.u64 %rd7, %rd5, 0;
+	bra serialize_alias;
+global_extend:
+	add.u64 %rd7, %rd6, 0;
+	bra serialize;
+convert_narrow:
+	cvt.u64.u32 %rd7, %r2;
+	bra serialize;
+convert_wide:
+	cvt.u64.u32 %rd7, %rd4;
+	bra serialize;
+convert_immediate:
+	cvt.u64.u32 %rd7, 0x180000001;
+	bra serialize;
+multiply_registers:
+	mul.wide.u32 %rd7, %r1, %r1;
+	bra serialize;
+multiply_right_immediate:
+	mul.wide.u32 %rd7, %r1, 0xffffffff;
+	bra serialize;
+multiply_left_immediate:
+	mul.wide.u32 %rd7, 0xffffffff, %r1;
+	bra serialize;
+add_unsigned32:
+	add.u32 %r4, %r1, 1;
+	cvt.u64.u32 %rd7, %r4;
+	bra serialize;
+add_signed32:
+	add.s32 %r4, %r2, 1;
+	cvt.u64.u32 %rd7, %r4;
+	bra serialize;
+add_unsigned64:
+	add.u64 %rd7, %rd4, 1;
+	bra serialize;
+add_signed64:
+	add.s64 %rd7, %rd4, 1;
+	bra serialize;
+add_left32:
+	add.u32 %r4, 1, %r1;
+	cvt.u64.u32 %rd7, %r4;
+	bra serialize;
+add_left64:
+	add.u64 %rd7, -1, %rd4;
+	bra serialize;
+subtract_signed32:
+	add.s32 %r4, %r1, -1;
+	cvt.u64.u32 %rd7, %r4;
+	bra serialize;
+subtract_signed64:
+	add.s64 %rd7, %rd4, -1;
+	bra serialize;
+shift0:
+	shl.b64 %rd7, %rd4, 0;
+	bra serialize;
+shift1:
+	shl.b64 %rd7, %rd4, 1;
+	bra serialize;
+shift31:
+	shl.b64 %rd7, %rd4, 31;
+	bra serialize;
+shift32:
+	shl.b64 %rd7, %rd4, 32;
+	bra serialize;
+shift63:
+	shl.b64 %rd7, %rd4, 63;
+	bra serialize;
+shift_immediate:
+	shl.b64 %rd7, 0x8000000100000001, 1;
+	bra serialize;
+param_low_narrow:
+	cvt.u64.u32 %rd7, %r3;
+	bra serialize;
+subtract_unsigned32:
+	add.u32 %r4, %r2, -1;
+	cvt.u64.u32 %rd7, %r4;
+	bra serialize;
+signed_boundary64:
+	add.s64 %rd7, 0x7fffffffffffffff, 1;
+	bra serialize;
+signed_boundary32:
+	add.s32 %r4, 0x7fffffff, 1;
+	cvt.u64.u32 %rd7, %r4;
+	bra serialize;
+signed_registers32:
+	add.s32 %r4, %r2, %r1;
+	cvt.u64.u32 %rd7, %r4;
+serialize:
+serialize_alias:
+	st.global.u32 [%rd0], %rd7;
+	add.u64 %rd0, %rd0, 4;
+	st.global.u32 [%rd0], 0x180000001;
+	add.u64 %rd0, %rd0, 4;
+	add.u32 %r5, 0, 64;
+bit_loop:
+	setp.ge.u64 %p, %rd7, 0x8000000000000000;
+	@!%p bra zero_bit;
+	st.global.u32 [%rd0], 1;
+	bra next_bit;
+zero_bit:
+	st.global.u32 [%rd0], 0;
+next_bit:
+	shl.b64 %rd7, %rd7, 1;
+	add.u64 %rd0, %rd0, 4;
+	add.u32 %r5, %r5, -1;
+	setp.ne.u32 %p, %r5, 0;
+	@%p bra bit_loop;
+	ret;
+}
+
+// Lanes are ordered by type (u32,s32,u64,s64), then eq,ne,lt,le,gt,ge.
+// Each lane writes register/register, register/immediate, immediate/register comparisons.
+.visible .entry comparison_probe(
+	.param .u64 output,
+	.param .u32 a32,
+	.param .u32 b32,
+	.param .u64 a64,
+	.param .u64 b64
+)
+{
+	.reg .pred %p<4>;
+	.reg .b32 %r<4>;
+	.reg .b64 %rd<4>;
+	ld.param.u64 %rd0, [output];
+	cvta.to.global.u64 %rd0, %rd0;
+	mov.u32 %r0, %tid.x;
+	mul.wide.u32 %rd1, %r0, 12;
+	add.u64 %rd0, %rd0, %rd1;
+	ld.param.u32 %r1, [a32];
+	ld.param.u32 %r2, [b32];
+	ld.param.u64 %rd2, [a64];
+	ld.param.u64 %rd3, [b64];
+	setp.eq.u32 %p3, %r0, 0;
+	@%p3 bra eq_u32;
+	setp.eq.u32 %p3, %r0, 1;
+	@%p3 bra ne_u32;
+	setp.eq.u32 %p3, %r0, 2;
+	@%p3 bra lt_u32;
+	setp.eq.u32 %p3, %r0, 3;
+	@%p3 bra le_u32;
+	setp.eq.u32 %p3, %r0, 4;
+	@%p3 bra gt_u32;
+	setp.eq.u32 %p3, %r0, 5;
+	@%p3 bra ge_u32;
+	setp.eq.u32 %p3, %r0, 6;
+	@%p3 bra eq_s32;
+	setp.eq.u32 %p3, %r0, 7;
+	@%p3 bra ne_s32;
+	setp.eq.u32 %p3, %r0, 8;
+	@%p3 bra lt_s32;
+	setp.eq.u32 %p3, %r0, 9;
+	@%p3 bra le_s32;
+	setp.eq.u32 %p3, %r0, 10;
+	@%p3 bra gt_s32;
+	setp.eq.u32 %p3, %r0, 11;
+	@%p3 bra ge_s32;
+	setp.eq.u32 %p3, %r0, 12;
+	@%p3 bra eq_u64;
+	setp.eq.u32 %p3, %r0, 13;
+	@%p3 bra ne_u64;
+	setp.eq.u32 %p3, %r0, 14;
+	@%p3 bra lt_u64;
+	setp.eq.u32 %p3, %r0, 15;
+	@%p3 bra le_u64;
+	setp.eq.u32 %p3, %r0, 16;
+	@%p3 bra gt_u64;
+	setp.eq.u32 %p3, %r0, 17;
+	@%p3 bra ge_u64;
+	setp.eq.u32 %p3, %r0, 18;
+	@%p3 bra eq_s64;
+	setp.eq.u32 %p3, %r0, 19;
+	@%p3 bra ne_s64;
+	setp.eq.u32 %p3, %r0, 20;
+	@%p3 bra lt_s64;
+	setp.eq.u32 %p3, %r0, 21;
+	@%p3 bra le_s64;
+	setp.eq.u32 %p3, %r0, 22;
+	@%p3 bra gt_s64;
+	bra ge_s64;
+eq_u32:
+	setp.eq.u32 %p0, %r1, %r2;
+	setp.eq.u32 %p1, %r1, 0x80000000;
+	setp.eq.u32 %p2, 0x80000000, %r2;
+	bra store_predicates;
+ne_u32:
+	setp.ne.u32 %p0, %r1, %r2;
+	setp.ne.u32 %p1, %r1, 0x80000000;
+	setp.ne.u32 %p2, 0x80000000, %r2;
+	bra store_predicates;
+lt_u32:
+	setp.lt.u32 %p0, %r1, %r2;
+	setp.lt.u32 %p1, %r1, 0x80000000;
+	setp.lt.u32 %p2, 0x80000000, %r2;
+	bra store_predicates;
+le_u32:
+	setp.le.u32 %p0, %r1, %r2;
+	setp.le.u32 %p1, %r1, 0x80000000;
+	setp.le.u32 %p2, 0x80000000, %r2;
+	bra store_predicates;
+gt_u32:
+	setp.gt.u32 %p0, %r1, %r2;
+	setp.gt.u32 %p1, %r1, 0x80000000;
+	setp.gt.u32 %p2, 0x80000000, %r2;
+	bra store_predicates;
+ge_u32:
+	setp.ge.u32 %p0, %r1, %r2;
+	setp.ge.u32 %p1, %r1, 0x80000000;
+	setp.ge.u32 %p2, 0x80000000, %r2;
+	bra store_predicates;
+eq_s32:
+	setp.eq.s32 %p0, %r1, %r2;
+	setp.eq.s32 %p1, %r1, 0x80000000;
+	setp.eq.s32 %p2, 0x80000000, %r2;
+	bra store_predicates;
+ne_s32:
+	setp.ne.s32 %p0, %r1, %r2;
+	setp.ne.s32 %p1, %r1, 0x80000000;
+	setp.ne.s32 %p2, 0x80000000, %r2;
+	bra store_predicates;
+lt_s32:
+	setp.lt.s32 %p0, %r1, %r2;
+	setp.lt.s32 %p1, %r1, 0x80000000;
+	setp.lt.s32 %p2, 0x80000000, %r2;
+	bra store_predicates;
+le_s32:
+	setp.le.s32 %p0, %r1, %r2;
+	setp.le.s32 %p1, %r1, 0x80000000;
+	setp.le.s32 %p2, 0x80000000, %r2;
+	bra store_predicates;
+gt_s32:
+	setp.gt.s32 %p0, %r1, %r2;
+	setp.gt.s32 %p1, %r1, 0x80000000;
+	setp.gt.s32 %p2, 0x80000000, %r2;
+	bra store_predicates;
+ge_s32:
+	setp.ge.s32 %p0, %r1, %r2;
+	setp.ge.s32 %p1, %r1, 0x80000000;
+	setp.ge.s32 %p2, 0x80000000, %r2;
+	bra store_predicates;
+eq_u64:
+	setp.eq.u64 %p0, %rd2, %rd3;
+	setp.eq.u64 %p1, %rd2, 0x8000000000000000;
+	setp.eq.u64 %p2, 0x8000000000000000, %rd3;
+	bra store_predicates;
+ne_u64:
+	setp.ne.u64 %p0, %rd2, %rd3;
+	setp.ne.u64 %p1, %rd2, 0x8000000000000000;
+	setp.ne.u64 %p2, 0x8000000000000000, %rd3;
+	bra store_predicates;
+lt_u64:
+	setp.lt.u64 %p0, %rd2, %rd3;
+	setp.lt.u64 %p1, %rd2, 0x8000000000000000;
+	setp.lt.u64 %p2, 0x8000000000000000, %rd3;
+	bra store_predicates;
+le_u64:
+	setp.le.u64 %p0, %rd2, %rd3;
+	setp.le.u64 %p1, %rd2, 0x8000000000000000;
+	setp.le.u64 %p2, 0x8000000000000000, %rd3;
+	bra store_predicates;
+gt_u64:
+	setp.gt.u64 %p0, %rd2, %rd3;
+	setp.gt.u64 %p1, %rd2, 0x8000000000000000;
+	setp.gt.u64 %p2, 0x8000000000000000, %rd3;
+	bra store_predicates;
+ge_u64:
+	setp.ge.u64 %p0, %rd2, %rd3;
+	setp.ge.u64 %p1, %rd2, 0x8000000000000000;
+	setp.ge.u64 %p2, 0x8000000000000000, %rd3;
+	bra store_predicates;
+eq_s64:
+	setp.eq.s64 %p0, %rd2, %rd3;
+	setp.eq.s64 %p1, %rd2, 0x8000000000000000;
+	setp.eq.s64 %p2, 0x8000000000000000, %rd3;
+	bra store_predicates;
+ne_s64:
+	setp.ne.s64 %p0, %rd2, %rd3;
+	setp.ne.s64 %p1, %rd2, 0x8000000000000000;
+	setp.ne.s64 %p2, 0x8000000000000000, %rd3;
+	bra store_predicates;
+lt_s64:
+	setp.lt.s64 %p0, %rd2, %rd3;
+	setp.lt.s64 %p1, %rd2, 0x8000000000000000;
+	setp.lt.s64 %p2, 0x8000000000000000, %rd3;
+	bra store_predicates;
+le_s64:
+	setp.le.s64 %p0, %rd2, %rd3;
+	setp.le.s64 %p1, %rd2, 0x8000000000000000;
+	setp.le.s64 %p2, 0x8000000000000000, %rd3;
+	bra store_predicates;
+gt_s64:
+	setp.gt.s64 %p0, %rd2, %rd3;
+	setp.gt.s64 %p1, %rd2, 0x8000000000000000;
+	setp.gt.s64 %p2, 0x8000000000000000, %rd3;
+	bra store_predicates;
+ge_s64:
+	setp.ge.s64 %p0, %rd2, %rd3;
+	setp.ge.s64 %p1, %rd2, 0x8000000000000000;
+	setp.ge.s64 %p2, 0x8000000000000000, %rd3;
+store_predicates:
+	add.u32 %r3, 0, 0;
+	@!%p0 bra store_first;
+	add.u32 %r3, 0, 1;
+store_first:
+	st.global.u32 [%rd0], %r3;
+	add.u64 %rd0, %rd0, 4;
+	add.u32 %r3, 0, 1;
+	@%p1 bra store_second;
+	add.u32 %r3, 0, 0;
+store_second:
+	st.global.u32 [%rd0], %r3;
+	add.u64 %rd0, %rd0, 4;
+	add.u32 %r3, 0, 0;
+	@!%p2 bra store_third;
+	add.u32 %r3, 0, 1;
+store_third:
+	st.global.u32 [%rd0], %r3;
+	ret;
+}
+
+// Fixed grid=(2,3,4), block=(5,6,7); each thread writes all nine builtins.
+.visible .entry builtin_probe(.param .u64 output)
+{
+	.reg .b32 %r<9>;
+	.reg .b64 %rd<2>;
+	mov.u32 %r0, %tid.x;
+	mov.u32 %r1, %tid.y;
+	mov.u32 %r2, %tid.z;
+	mov.u32 %r3, %ntid.x;
+	mov.u32 %r4, %ntid.y;
+	mov.u32 %r5, %ntid.z;
+	mov.u32 %r6, %ctaid.x;
+	mov.u32 %r7, %ctaid.y;
+	mov.u32 %r8, %ctaid.z;
+	ld.param.u64 %rd0, [output];
+	cvta.to.global.u64 %rd0, %rd0;
+	mul.wide.u32 %rd1, %r0, 36;
+	add.u64 %rd0, %rd0, %rd1;
+	mul.wide.u32 %rd1, %r1, 180;
+	add.u64 %rd0, %rd0, %rd1;
+	mul.wide.u32 %rd1, %r2, 1080;
+	add.u64 %rd0, %rd0, %rd1;
+	mul.wide.u32 %rd1, %r6, 7560;
+	add.u64 %rd0, %rd0, %rd1;
+	mul.wide.u32 %rd1, %r7, 15120;
+	add.u64 %rd0, %rd0, %rd1;
+	mul.wide.u32 %rd1, %r8, 45360;
+	add.u64 %rd0, %rd0, %rd1;
+	st.global.u32 [%rd0], %r0;
+	add.u64 %rd0, %rd0, 4;
+	st.global.u32 [%rd0], %r1;
+	add.u64 %rd0, %rd0, 4;
+	st.global.u32 [%rd0], %r2;
+	add.u64 %rd0, %rd0, 4;
+	st.global.u32 [%rd0], %r3;
+	add.u64 %rd0, %rd0, 4;
+	st.global.u32 [%rd0], %r4;
+	add.u64 %rd0, %rd0, 4;
+	st.global.u32 [%rd0], %r5;
+	add.u64 %rd0, %rd0, 4;
+	st.global.u32 [%rd0], %r6;
+	add.u64 %rd0, %rd0, 4;
+	st.global.u32 [%rd0], %r7;
+	add.u64 %rd0, %rd0, 4;
+	st.global.u32 [%rd0], %r8;
+	ret;
+}

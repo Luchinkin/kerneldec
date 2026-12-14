@@ -1,0 +1,23 @@
+{
+  "source": "triton_masked.py",
+  "artifact": "triton_masked.ptx",
+  "entry_point": "triton_masked",
+  "launch_contract": "One-dimensional grid of ceil(n / 64) blocks of 64 threads, no dynamic shared memory. Pass three device pointers a, b, out to non-overlapping arrays of at least n uint32_t elements, then a positive uint32_t n, then two null device pointers for Triton's unused global and profile scratch buffers. Only indices i < n are read or written.",
+  "reference": "For uint32_t i, x = a[i], y = b[i], mixed = (x ^ (y >> 7)) * 33u + i; out[i] = x < y ? mixed + y : mixed ^ (x << 3).",
+  "cuda_toolkit_version": "13.5.1",
+  "ptxas_version": "12.9.86 (bundled with triton-windows)",
+  "host_toolset": "CPython 3.12.6, Windows x64",
+  "working_directory": "repository root",
+  "compiler": "python",
+  "arguments": [
+    "tests/fixtures/triton_masked.py"
+  ],
+  "package": "triton-windows==3.9.0.post30",
+  "target": "GPUTarget('cuda', 80, 32)",
+  "options": {
+    "num_warps": 2
+  },
+  "environment": {
+    "TRITON_DISABLE_LINE_INFO": "1"
+  }
+}

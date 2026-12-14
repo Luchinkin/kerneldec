@@ -1,0 +1,291 @@
+//
+// Hand-written module-level declarations: consecutive .target directives with a texturing
+// mode, external variables and functions defined by linked_module_library.ptx,
+// multidimensional and vector variables, and address initializers (generic variable
+// addresses with offsets, a device function address, and the mask() bytes of an address
+// at an unaligned offset). The GPU differential links it (and its recompiled PTX) with the
+// library through cuLink.
+//
+
+.version 9.5
+.target sm_70, texmode_unified
+.target sm_80
+.address_size 64
+
+.extern .global .align 4 .u32 linked_table[8];
+.extern .const .align 4 .u32 linked_scale;
+.extern .global .align 8 .b8 linked_tail[];
+.extern .global .attribute(.managed) .align 4 .u32 linked_managed[2];
+.extern .global .align 8 .u64 linked_addresses[2];
+.extern .func (.param .b32 result) linked_mix(.param .b32 value, .param .b64 salt);
+.extern .func (.param .align 4 .b8 result[12]) linked_triplet(
+	.param .align 4 .b8 values[12], .param .b32 key);
+.extern .func (.param .align 4 .b8 result[4]) linked_single(
+	.param .align 4 .b8 value[4], .param .b32 key);
+
+// Same ABI as linked_triplet, but rotate the three input words in the other direction.
+.func (.param .align 4 .b8 result[12]) local_triplet(
+	.param .align 4 .b8 values[12], .param .b32 key)
+{
+	.reg .b32 	%r<5>;
+
+	ld.param.b32 	%r1, [values];
+	ld.param.b32 	%r2, [values+4];
+	ld.param.b32 	%r3, [values+8];
+	ld.param.b32 	%r4, [key];
+	add.u32 	%r2, %r2, %r4;
+	xor.b32 	%r3, %r3, %r4;
+	sub.u32 	%r1, %r1, %r4;
+	st.param.b32 	[result], %r2;
+	st.param.b32 	[result+4], %r3;
+	st.param.b32 	[result+8], %r1;
+	ret;
+}
+
+.global .align 8 .u64 triplet_targets[2] = { local_triplet, linked_triplet };
+.global .align 4 .u32 local_grid[2][3] = { { 1, 2, 3 }, { 4, 0, 0 } };
+.global .v2 .u32 local_pairs[2] = { { 5, 6 }, { 7, 8 } };
+.global .u64 local_pointers[3] = { generic(linked_table)+8, generic(local_grid)+12, linked_mix };
+.global .align 8 .u64 local_aggregates[2] = { linked_triplet, linked_single };
+.const .u64 local_scale_address = generic(linked_scale);
+.global .u8 local_packed[11] = { 9, 0xFF(generic(local_pairs)+4), 0xFF00(generic(local_pairs)+4),
+	0xFF0000(generic(local_pairs)+4), 0xFF000000(generic(local_pairs)+4),
+	0xFF00000000(generic(local_pairs)+4), 0xFF0000000000(generic(local_pairs)+4),
+	0xFF000000000000(generic(local_pairs)+4), 0xFF00000000000000(generic(local_pairs)+4), 10 };
+
+.visible .entry linked_module(
+	.param .u64 out,
+	.param .u32 seed
+)
+{
+	.reg .pred 	%p<4>;
+	.reg .b16 	%h<8>;
+	.reg .b32 	%r<39>;
+	.reg .b64 	%rd<31>;
+
+	ld.param.u64 	%rd1, [out];
+	ld.param.u32 	%r1, [seed];
+	mov.u32 	%r2, %tid.x;
+	cvta.to.global.u64 	%rd2, %rd1;
+	mul.wide.u32 	%rd3, %r2, 116;
+	add.s64 	%rd4, %rd2, %rd3;
+	// linked_table[tid & 7]
+	and.b32 	%r3, %r2, 7;
+	mul.wide.u32 	%rd5, %r3, 4;
+	mov.u64 	%rd6, linked_table;
+	add.s64 	%rd7, %rd6, %rd5;
+	ld.global.u32 	%r4, [%rd7];
+	st.global.u32 	[%rd4], %r4;
+	ld.const.u32 	%r5, [linked_scale];
+	st.global.u32 	[%rd4+4], %r5;
+	xor.b32 	%r6, %r2, %r1;
+	cvt.u64.u32 	%rd8, %r1;
+	shl.b64 	%rd8, %rd8, 32;
+	cvt.u64.u32 	%rd9, %r2;
+	or.b64 	%rd9, %rd8, %rd9;
+	{
+	.param .b32 	param0;
+	st.param.b32 	[param0], %r6;
+	.param .b64 	param1;
+	st.param.b64 	[param1], %rd9;
+	.param .b32 	retval0;
+	call.uni (retval0), linked_mix, (param0, param1);
+	ld.param.b32 	%r7, [retval0];
+	}
+	st.global.u32 	[%rd4+8], %r7;
+	// Through the address initializers.
+	ld.global.u64 	%rd10, [local_pointers];
+	ld.u32 	%r8, [%rd10];
+	st.global.u32 	[%rd4+12], %r8;
+	ld.global.u64 	%rd11, [local_pointers+8];
+	ld.u32 	%r9, [%rd11];
+	st.global.u32 	[%rd4+16], %r9;
+	ld.global.u64 	%rd12, [local_pointers+16];
+	prototype: .callprototype (.param .b32 _) _ (.param .b32 _, .param .b64 _);
+	{
+	.param .b32 	param0;
+	st.param.b32 	[param0], %r2;
+	.param .b64 	param1;
+	st.param.b64 	[param1], %rd8;
+	.param .b32 	retval0;
+	call (retval0), %rd12, (param0, param1), prototype;
+	ld.param.b32 	%r10, [retval0];
+	}
+	st.global.u32 	[%rd4+20], %r10;
+	ld.const.u64 	%rd13, [local_scale_address];
+	ld.u32 	%r11, [%rd13];
+	st.global.u32 	[%rd4+24], %r11;
+	// The packed pointer: eight bytes at local_packed+1, assembled little-endian.
+	mov.u64 	%rd14, 0;
+	mov.u32 	%r12, 8;
+$L_bytes:
+	add.s32 	%r12, %r12, -1;
+	cvt.u64.u32 	%rd15, %r12;
+	mov.u64 	%rd16, local_packed;
+	add.s64 	%rd16, %rd16, %rd15;
+	ld.global.u8 	%r13, [%rd16+1];
+	shl.b64 	%rd14, %rd14, 8;
+	cvt.u64.u32 	%rd17, %r13;
+	or.b64 	%rd14, %rd14, %rd17;
+	setp.ne.s32 	%p1, %r12, 0;
+	@%p1 bra 	$L_bytes;
+	ld.u32 	%r14, [%rd14];
+	ld.global.u8 	%r15, [local_packed+9];
+	add.s32 	%r14, %r14, %r15;
+	st.global.u32 	[%rd4+28], %r14;
+	// Padding of the nested initializer and the second vector element.
+	ld.global.u32 	%r16, [local_grid+20];
+	ld.global.u32 	%r17, [local_pairs+12];
+	add.s32 	%r16, %r16, %r17;
+	st.global.u32 	[%rd4+32], %r16;
+	cvt.u64.u32 	%rd18, %r2;
+	mov.u64 	%rd19, linked_tail;
+	add.s64 	%rd19, %rd19, %rd18;
+	ld.global.u8 	%r18, [%rd19];
+	st.global.u32 	[%rd4+36], %r18;
+	// The argument and result each have a four-byte tail after the first eight bytes.
+	{
+	.param .align 4 .b8 	param0[12];
+	.param .b32 	param1;
+	.param .align 4 .b8 	retval0[12];
+	st.param.b32 	[param0], %r4;
+	st.param.b32 	[param0+4], %r1;
+	st.param.b32 	[param0+8], %r2;
+	st.param.b32 	[param1], %r7;
+	call.uni (retval0), linked_triplet, (param0, param1);
+	ld.param.b32 	%r19, [retval0];
+	ld.param.b32 	%r20, [retval0+4];
+	ld.param.b32 	%r21, [retval0+8];
+	}
+	st.global.u32 	[%rd4+40], %r19;
+	st.global.u32 	[%rd4+44], %r20;
+	st.global.u32 	[%rd4+48], %r21;
+	// Same width as a scalar, but the external signature must still use an array.
+	{
+	.param .align 4 .b8 	param0[4];
+	.param .b32 	param1;
+	.param .align 4 .b8 	retval0[4];
+	st.param.b32 	[param0], %r1;
+	st.param.b32 	[param1], %r4;
+	call.uni (retval0), linked_single, (param0, param1);
+	ld.param.b32 	%r22, [retval0];
+	}
+	st.global.u32 	[%rd4+52], %r22;
+	ld.global.u32 	%r23, [linked_managed+4];
+	st.global.u32 	[%rd4+56], %r23;
+	{
+	.param .b32 	param0;
+	.param .b64 	param1;
+	.param .b32 	retval0;
+	st.weak.param::func.cs.u32 	[param0], %r4;
+	st.param.wb.b64 	[param1], %rd9;
+	call.uni (retval0), linked_mix, (param0, param1);
+	ld.param::func.cg.u32 	%r24, [retval0];
+	}
+	st.global.u32 	[%rd4+60], %r24;
+	// Both address forms must match the library's own function pointers, not adapters.
+	ld.global.u64 	%rd20, [local_aggregates];
+	mov.u64 	%rd21, linked_triplet;
+	ld.global.u64 	%rd22, [linked_addresses];
+	setp.eq.u64 	%p1, %rd20, %rd22;
+	setp.eq.u64 	%p2, %rd21, %rd22;
+	and.pred 	%p3, %p1, %p2;
+	selp.u32 	%r25, 1, 0, %p3;
+	st.global.u32 	[%rd4+64], %r25;
+	triplet_proto: .callprototype (.param .align 4 .b8 _[12]) _ (.param .align 4 .b8 _[12], .param .b32 _);
+	{
+	.param .align 4 .b8 	param0[12];
+	.param .b32 	param1;
+	.param .align 4 .b8 	retval0[12];
+	st.param.b32 	[param0], %r1;
+	st.param.b32 	[param0+4], %r2;
+	st.param.b32 	[param0+8], %r4;
+	st.param.b32 	[param1], %r24;
+	call (retval0), %rd20, (param0, param1), triplet_proto;
+	ld.param.b32 	%r26, [retval0];
+	ld.param.b32 	%r27, [retval0+4];
+	ld.param.b32 	%r28, [retval0+8];
+	}
+	st.global.u32 	[%rd4+68], %r26;
+	st.global.u32 	[%rd4+72], %r27;
+	st.global.u32 	[%rd4+76], %r28;
+	ld.global.u64 	%rd23, [local_aggregates+8];
+	mov.u64 	%rd24, linked_single;
+	ld.global.u64 	%rd25, [linked_addresses+8];
+	setp.eq.u64 	%p1, %rd23, %rd25;
+	setp.eq.u64 	%p2, %rd24, %rd25;
+	and.pred 	%p3, %p1, %p2;
+	selp.u32 	%r29, 1, 0, %p3;
+	st.global.u32 	[%rd4+80], %r29;
+	single_targets: .calltargets linked_single;
+	{
+	.param .align 4 .b8 	param0[4];
+	.param .b32 	param1;
+	.param .align 4 .b8 	retval0[4];
+	st.param.b32 	[param0], %r2;
+	st.param.b32 	[param1], %r24;
+	call (retval0), %rd24, (param0, param1), single_targets;
+	ld.param.b32 	%r30, [retval0];
+	}
+	st.global.u32 	[%rd4+84], %r30;
+
+	// Compare the mixed table with the local symbol and the library's own address.
+	ld.global.u64 	%rd26, [triplet_targets];
+	ld.global.u64 	%rd27, [triplet_targets+8];
+	mov.u64 	%rd28, local_triplet;
+	setp.eq.u64 	%p1, %rd26, %rd28;
+	setp.eq.u64 	%p2, %rd27, %rd22;
+	setp.ne.u64 	%p3, %rd26, %rd27;
+	and.pred 	%p1, %p1, %p2;
+	and.pred 	%p1, %p1, %p3;
+	selp.u32 	%r31, 1, 0, %p1;
+	st.global.u32 	[%rd4+88], %r31;
+
+	// Adjacent lanes choose opposite targets. Stage (seed, cached, key) with
+	// four-byte vectors and split the tail into two halfwords, high half first.
+	and.b32 	%r32, %r6, 1;
+	setp.eq.u32 	%p1, %r32, 0;
+	selp.u64 	%rd29, %rd26, %rd27, %p1;
+	selp.u64 	%rd30, %rd27, %rd26, %p1;
+	mov.b32 	{%h0, %h1}, %r1;
+	mov.b32 	{%h2, %h3}, %r7;
+	{
+	.param .align 4 .b8 	param0[12];
+	.param .b32 	param1;
+	.param .align 4 .b8 	retval0[12];
+	st.param.b32 	[param1], %r4;
+	st.weak.param::func.cs.v2.u16 	[param0], {%h0, %h1};
+	st.param.wb.b32 	[param0+4], %r24;
+	st.param::func.cg.b16 	[param0+10], %h3;
+	st.param.b16 	[param0+8], %h2;
+	call (retval0), %rd29, (param0, param1), triplet_targets;
+	ld.param::func.lu.v2.u16 	{%h4, %h5}, [retval0];
+	ld.param.ca.b32 	%r34, [retval0+4];
+	ld.param::func.cg.b16 	%h7, [retval0+10];
+	ld.param.b16 	%h6, [retval0+8];
+	}
+	mov.b32 	%r33, {%h4, %h5};
+	mov.b32 	%r35, {%h6, %h7};
+	st.global.u32 	[%rd4+92], %r33;
+	st.global.u32 	[%rd4+96], %r34;
+	st.global.u32 	[%rd4+100], %r35;
+
+	// Use the other target through the ordinary, uncached prototype path.
+	{
+	.param .align 4 .b8 	param0[12];
+	.param .b32 	param1;
+	.param .align 4 .b8 	retval0[12];
+	st.param.b32 	[param0], %r1;
+	st.param.b32 	[param0+4], %r24;
+	st.param.b32 	[param0+8], %r7;
+	st.param.b32 	[param1], %r4;
+	call (retval0), %rd30, (param0, param1), triplet_proto;
+	ld.param.b32 	%r36, [retval0];
+	ld.param.b32 	%r37, [retval0+4];
+	ld.param.b32 	%r38, [retval0+8];
+	}
+	st.global.u32 	[%rd4+104], %r36;
+	st.global.u32 	[%rd4+108], %r37;
+	st.global.u32 	[%rd4+112], %r38;
+	ret;
+}
